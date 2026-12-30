@@ -61,7 +61,8 @@ pivot data stream (and backfills ~14 h of history on startup via
 | Setting | Description |
 |---------|-------------|
 | **Water Flow Tag** | App + tag name carrying flow rate |
-| **Pivot Position Tag** | App + tag name carrying angle (deg, 0 = N, CW) |
+| **Position Source** | `Tag` (default) reads an angle tag. `Location channel` reads GPS fixes from the agent's `location` channel and uses their bearing from the pivot centre |
+| **Pivot Position Tag** | App + tag name carrying angle (deg, 0 = N, CW). Used when the source is `Tag` |
 | **End-gun Tag** | *(optional)* App + tag name, boolean |
 | **Flow Units** | `L/s` / `L/min` / `m3/h` / `US gpm` |
 | **Pivot Centre Lat / Lon** | Pivot point location (decimal degrees) |

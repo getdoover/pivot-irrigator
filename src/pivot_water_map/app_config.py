@@ -30,11 +30,23 @@ class PivotWaterMapConfig(config.Schema):
         description="Tag carrying the pivot's water flow rate.",
         name="flow_tag",
     )
+    position_source = config.Enum(
+        "Position Source",
+        choices=["Tag", "Location channel"],
+        default="Tag",
+        description="Where the pivot's position comes from. Tag reads an angle "
+        "in degrees from the Pivot Position Tag. Location channel reads GPS "
+        "fixes from this agent's location channel, e.g. a tracker on the end "
+        "tower, and takes the angle as the bearing from the pivot centre.",
+        name="position_source",
+    )
     position_tag = TagSource(
         "Pivot Position Tag",
         description="Tag carrying the pivot's angular position in degrees "
-        "(0 = North, increasing clockwise).",
+        "(0 = North, increasing clockwise). Used when Position Source is Tag.",
         name="position_tag",
+        required=False,
+        default=None,
     )
     end_gun_tag = TagSource(
         "End-gun Tag",
