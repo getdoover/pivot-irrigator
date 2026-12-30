@@ -72,14 +72,35 @@
                     "x-collapsible": true,
                     "x-defaultCollapsed": false
                 },
+                "position_source": {
+                    "enum": [
+                        "Tag",
+                        "Location channel"
+                    ],
+                    "title": "Position Source",
+                    "x-name": "position_source",
+                    "x-hidden": false,
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Where the pivot's position comes from. Tag reads an angle in degrees from the Pivot Position Tag. Location channel reads GPS fixes from this agent's location channel, e.g. a tracker on the end tower, and takes the angle as the bearing from the pivot centre.",
+                    "default": "Tag",
+                    "x-position": 1
+                },
                 "position_tag": {
                     "title": "Pivot Position Tag",
                     "x-name": "position_tag",
                     "x-hidden": false,
-                    "type": "object",
-                    "x-required": true,
-                    "description": "Tag carrying the pivot's angular position in degrees (0 = North, increasing clockwise).",
-                    "x-position": 1,
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Tag carrying the pivot's angular position in degrees (0 = North, increasing clockwise). Used when Position Source is Tag.",
+                    "default": null,
+                    "x-position": 2,
                     "properties": {
                         "app_name": {
                             "title": "Application",
@@ -120,7 +141,7 @@
                     "x-required": false,
                     "description": "Optional boolean tag indicating the end-gun is on. Leave blank if the pivot has no end-gun.",
                     "default": null,
-                    "x-position": 2,
+                    "x-position": 3,
                     "properties": {
                         "app_name": {
                             "title": "Application",
@@ -167,7 +188,7 @@
                     "x-required": false,
                     "description": "Units the flow tag is reported in.",
                     "default": "L/s",
-                    "x-position": 3
+                    "x-position": 4
                 },
                 "pivot_centre_lat": {
                     "title": "Pivot Centre Latitude",
@@ -176,7 +197,7 @@
                     "type": "number",
                     "x-required": true,
                     "description": "Latitude of the pivot point (decimal degrees).",
-                    "x-position": 4
+                    "x-position": 5
                 },
                 "pivot_centre_lon": {
                     "title": "Pivot Centre Longitude",
@@ -185,7 +206,7 @@
                     "type": "number",
                     "x-required": true,
                     "description": "Longitude of the pivot point (decimal degrees).",
-                    "x-position": 5
+                    "x-position": 6
                 },
                 "wetted_radius_m": {
                     "title": "Wetted Radius (m)",
@@ -194,7 +215,7 @@
                     "type": "number",
                     "x-required": true,
                     "description": "Radius watered by the pivot span, in metres.",
-                    "x-position": 6
+                    "x-position": 7
                 },
                 "end_gun_radius_m": {
                     "title": "End-gun Extra Radius (m)",
@@ -207,7 +228,7 @@
                     "x-required": false,
                     "description": "Additional radius watered when the end-gun is on, in metres.",
                     "default": 0.0,
-                    "x-position": 7
+                    "x-position": 8
                 },
                 "sector_resolution_deg": {
                     "title": "Sector Resolution (deg)",
@@ -220,7 +241,7 @@
                     "x-required": false,
                     "description": "Angular width of each map sector, in degrees.",
                     "default": 1.0,
-                    "x-position": 8
+                    "x-position": 9
                 },
                 "track_responsiveness": {
                     "title": "Track Responsiveness",
@@ -233,7 +254,7 @@
                     "x-required": false,
                     "description": "How readily the rotation-speed estimate follows the position tag. The tag only updates in steps, so a small reading error lands as one fast sector beside one slow sector -- a stripe the machine never applied. A Kalman filter over the track removes that. Lower is smoother; higher follows real stop/start more closely.\n\nMeasured on a simulated 24 h revolution with a real 30 min stop:\n  off     map varies 7-12%, stop fully visible\n  0.01    map varies  2-7%, stop 103% visible, speed 98% of true\n  0.001   map varies  2-3%, stop  86% visible, speed 97% of true (default)\n  0.0001  map varies  1-2%, stop  60% visible, speed 93% of true\n  0.00001 map varies  0-2%, stop  38% visible, speed 87% of true\n\nBelow the default the map barely improves while real stops disappear and the speed chart drifts low, so there is little reason to go there. 0 disables filtering entirely.",
                     "default": 0.001,
-                    "x-position": 9,
+                    "x-position": 10,
                     "minimum": 0
                 },
                 "reversal_threshold_deg": {
@@ -247,7 +268,7 @@
                     "x-required": false,
                     "description": "How far the pivot must turn back before it counts as a new pass rather than reading noise. Each pass is filtered on its own, so this must sit above the position error and below the shortest real reversal. 5 deg is about 20 m of arc on a 225 m machine. 0 uses that default.",
                     "default": 5.0,
-                    "x-position": 10,
+                    "x-position": 11,
                     "minimum": 0
                 },
                 "position_offset_deg": {
@@ -261,7 +282,7 @@
                     "x-required": false,
                     "description": "Calibration offset added to the reported angle to align it with true North (clockwise positive).",
                     "default": 0.0,
-                    "x-position": 11
+                    "x-position": 12
                 },
                 "dormancy_days": {
                     "title": "Event Dormancy (days)",
@@ -274,7 +295,7 @@
                     "x-required": false,
                     "description": "A new irrigation event starts when flow resumes after at least this many days without flow.",
                     "default": 5.0,
-                    "x-position": 12
+                    "x-position": 13
                 },
                 "google_maps_api_key": {
                     "title": "Google Maps API Key",
@@ -287,7 +308,7 @@
                     "x-required": false,
                     "description": "Google Maps JavaScript API key used to render the map. Set this per-deployment \u2014 it is intentionally not committed to the repo.",
                     "default": null,
-                    "x-position": 13
+                    "x-position": 14
                 },
                 "dv_app_position": {
                     "title": "Position",
@@ -300,14 +321,13 @@
                     "x-required": false,
                     "description": "Position of Application in UI Structure. Smaller numbers are closer to the top.",
                     "default": 150,
-                    "x-position": 14,
+                    "x-position": 15,
                     "minimum": 0
                 }
             },
             "additionalElements": true,
             "required": [
                 "flow_tag",
-                "position_tag",
                 "pivot_centre_lat",
                 "pivot_centre_lon",
                 "wetted_radius_m"

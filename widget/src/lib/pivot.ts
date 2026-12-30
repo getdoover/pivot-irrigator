@@ -11,7 +11,9 @@ export interface TagRef {
 
 export interface PivotConfig {
   flow: TagRef;
-  position: TagRef;
+  /** Angle tag. Unset when the position comes from the location channel. */
+  position?: TagRef;
+  positionFromLocation?: boolean;
   endGun?: TagRef;
   flowUnits: string; // "L/s" | "L/min" | "m3/h" | "US gpm"
   centreLat: number;
@@ -88,6 +90,28 @@ export function flowToM3s(value: number, units: string): number {
 
 export function normaliseAngle(deg: number): number {
   return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * Bearing from one point to another in degrees, 0 = North, clockwise. With the
+ * pivot centre as the origin and a GPS fix on the span, this is the pivot's
+ * angle. Null when the fix is missing or sits on the origin.
+ */
+export function bearingBetween(
+  fromLat: number,
+  fromLon: number,
+  toLat: number | null | undefined,
+  toLon: number | null | undefined,
+): number | null {
+  if (toLat == null || toLon == null || !Number.isFinite(toLat) || !Number.isFinite(toLon)) return null;
+  const rad = Math.PI / 180;
+  const p1 = fromLat * rad;
+  const p2 = toLat * rad;
+  const dl = (toLon - fromLon) * rad;
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) return null;
+  return normaliseAngle(Math.atan2(y, x) / rad);
 }
 
 /** Signed shortest angular delta from a to b, in (-180, 180]. */

@@ -25,6 +25,7 @@ import {
 
 import {
   buildGeoJSON,
+  bearingBetween,
   buildSamples,
   computeEvents,
   buildTrack,
@@ -51,7 +52,8 @@ interface UiElement {
 
 interface RawConfig {
   flow_tag?: { app_name?: string; tag_name?: string };
-  position_tag?: { app_name?: string; tag_name?: string };
+  position_source?: string;
+  position_tag?: { app_name?: string; tag_name?: string } | null;
   end_gun_tag?: { app_name?: string; tag_name?: string };
   flow_units?: string;
   pivot_centre_lat?: number;
@@ -106,15 +108,18 @@ function toPivotConfig(raw: RawConfig): PivotConfig | null {
     raw.pivot_centre_lon == null ||
     raw.wetted_radius_m == null ||
     !raw.flow_tag?.app_name ||
-    !raw.flow_tag?.tag_name ||
-    !raw.position_tag?.app_name ||
-    !raw.position_tag?.tag_name
+    !raw.flow_tag?.tag_name
   ) {
     return null;
   }
+  const fromLocation = raw.position_source === "Location channel";
+  const positionTag =
+    raw.position_tag?.app_name && raw.position_tag?.tag_name ? raw.position_tag : undefined;
+  if (!fromLocation && !positionTag) return null;
   return {
     flow: raw.flow_tag,
-    position: raw.position_tag,
+    position: fromLocation ? undefined : positionTag,
+    positionFromLocation: fromLocation,
     endGun: raw.end_gun_tag?.app_name && raw.end_gun_tag?.tag_name ? raw.end_gun_tag : undefined,
     flowUnits: raw.flow_units ?? "L/s",
     centreLat: raw.pivot_centre_lat,
@@ -346,42 +351,48 @@ function PivotWaterMapInner({ uiElement }: { uiElement?: UiElement }) {
 
   const uniqueApps = useMemo(() => {
     if (!cfg) return [] as string[];
-    const apps = [cfg.flow.app_name, cfg.position.app_name, cfg.endGun?.app_name].filter(
+    const apps = [cfg.flow.app_name, cfg.position?.app_name, cfg.endGun?.app_name].filter(
       (a): a is string => Boolean(a),
     );
     return Array.from(new Set(apps));
   }, [cfg]);
 
   const tsQuery = useQuery({
-    queryKey: ["pivot", agentId, uniqueApps, windowDays] as const,
+    queryKey: ["pivot", agentId, uniqueApps, cfg?.positionFromLocation, windowDays] as const,
     enabled: !!agentId && !!cfg && uniqueApps.length > 0,
     queryFn: async () => {
       const now = dayjs();
       const after = generateSnowflakeIdAtTime(now.subtract(windowDays, "day"));
-      let before = generateSnowflakeIdAtTime(now.add(2, "minute"));
-      const results: Array<{ value: Record<string, unknown>; message_id: string }> = [];
-      let hitCap = false;
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const res = await client.messages.getTimeseries(agentId!, "tag_values", {
-          before,
-          after,
-          field_name: uniqueApps,
-          limit: HISTORY_LIMIT,
-          paginate: true,
-        });
-        results.push(...((res.results ?? []) as typeof results));
-        if (!res.next) break;
-        before = res.next;
-        if (page === MAX_PAGES - 1) hitCap = true;
-      }
-      return { results, hitCap };
+      const startBefore = generateSnowflakeIdAtTime(now.add(2, "minute"));
+      const fetchAll = async (channel: string, fields?: string[]) => {
+        let before = startBefore;
+        const out: Array<{ value: Record<string, unknown>; message_id: string }> = [];
+        let cap = false;
+        for (let page = 0; page < MAX_PAGES; page++) {
+          const res = await client.messages.getTimeseries(agentId!, channel, {
+            before,
+            after,
+            ...(fields ? { field_name: fields } : {}),
+            limit: HISTORY_LIMIT,
+            paginate: true,
+          });
+          out.push(...((res.results ?? []) as typeof out));
+          if (!res.next) break;
+          before = res.next;
+          if (page === MAX_PAGES - 1) cap = true;
+        }
+        return { out, cap };
+      };
+      const tags = await fetchAll("tag_values", uniqueApps);
+      const loc = cfg!.positionFromLocation ? await fetchAll("location") : { out: [], cap: false };
+      return { results: tags.out, locResults: loc.out, hitCap: tags.cap || loc.cap };
     },
   });
 
   const samples: Sample[] = useMemo(() => {
     if (!cfg) return [];
     const flowKey = `${cfg.flow.app_name}.${cfg.flow.tag_name}`;
-    const posKey = `${cfg.position.app_name}.${cfg.position.tag_name}`;
+    const posKey = cfg.position ? `${cfg.position.app_name}.${cfg.position.tag_name}` : null;
     const gunKey = cfg.endGun ? `${cfg.endGun.app_name}.${cfg.endGun.tag_name}` : null;
     const rows = (tsQuery.data?.results ?? []).map(
       (p: { value: Record<string, unknown>; message_id: string }) => {
@@ -392,11 +403,23 @@ function PivotWaterMapInner({ uiElement }: { uiElement?: UiElement }) {
         return {
           t: extractSnowflakeId(p.message_id).timestamp,
           flow: num(v[flowKey]),
-          angle: num(v[posKey]),
+          angle: posKey != null ? num(v[posKey]) : null,
           endGun: gunKey != null ? truthy(v[gunKey]) : null,
         };
       },
     );
+    // Location messages carry lat and long (the platform's spelling); the
+    // pivot's angle is the bearing of each fix from the pivot centre.
+    for (const p of tsQuery.data?.locResults ?? []) {
+      const v = p.value ?? {};
+      const fix = (x: unknown) => (typeof x === "number" ? x : null);
+      rows.push({
+        t: extractSnowflakeId(p.message_id).timestamp,
+        flow: null,
+        angle: bearingBetween(cfg.centreLat, cfg.centreLon, fix(v.lat), fix(v.long ?? v.lon)),
+        endGun: null,
+      });
+    }
     return buildSamples(rows);
   }, [tsQuery.data, cfg]);
 

@@ -7,6 +7,7 @@ import {
   smoothTrack,
   flowToM3s,
   normaliseAngle,
+  bearingBetween,
   buildSamples,
   computeEvents,
   computeSectorDepths,
@@ -336,4 +337,37 @@ test("sector depths are unchanged by the seam", () => {
     Math.abs(tot(across) - tot(clear)) / tot(clear) < 0.02,
     `crossing north must not change the total: ${tot(across).toFixed(2)} vs ${tot(clear).toFixed(2)}`,
   );
+});
+
+test("bearingBetween gives the pivot angle of a GPS fix from the centre", () => {
+  const lat = -27.5778;
+  const lon = 152.3648;
+  for (const bearing of [0, 45, 90, 135, 180, 225, 270, 315, 359]) {
+    const [fixLon, fixLat] = destinationPoint(lat, lon, bearing, 225);
+    const got = bearingBetween(lat, lon, fixLat, fixLon);
+    assert.ok(got !== null);
+    const diff = Math.abs(((got - bearing + 540) % 360) - 180);
+    assert.ok(diff < 0.01, `bearing ${bearing} read as ${got}`);
+  }
+});
+
+test("bearingBetween has no angle for a missing fix or one on the centre", () => {
+  assert.equal(bearingBetween(-27.5, 152.3, null, 152.3), null);
+  assert.equal(bearingBetween(-27.5, 152.3, -27.5, undefined), null);
+  assert.equal(bearingBetween(-27.5, 152.3, -27.5, 152.3), null);
+});
+
+test("location fixes and flow from separate channels merge into one track", () => {
+  const lat = -27.5778;
+  const lon = 152.3648;
+  const [aLon, aLat] = destinationPoint(lat, lon, 90, 225);
+  const samples = buildSamples([
+    { t: 1000, flow: 100, angle: null, endGun: null },
+    { t: 2000, flow: null, angle: bearingBetween(lat, lon, aLat, aLon), endGun: null },
+    { t: 3000, flow: 110, angle: null, endGun: null },
+  ]);
+  assert.equal(samples[0].angle, null);
+  assert.ok(Math.abs(samples[1].angle! - 90) < 0.01);
+  assert.equal(samples[1].flow, 100);
+  assert.ok(Math.abs(samples[2].angle! - 90) < 0.01);
 });
